@@ -1,0 +1,38 @@
+# Storage Security Rules
+# Implement proper access control for uploads
+
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    
+    # Documents folder - admin write, authenticated read
+    match /documents/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow create, update, delete: if isAdmin();
+    }
+    
+    # Revision papers folder - admin write, authenticated read
+    match /revision-papers/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow create, update, delete: if isAdmin();
+    }
+    
+    # Assignments folder - admin write, authenticated read
+    match /assignments/{allPaths=**} {
+      allow read: if request.auth != null;
+      allow create, update, delete: if isAdmin();
+    }
+    
+    # User uploads folder - user can upload own, admin can manage
+    match /user-uploads/{userId}/{allPaths=**} {
+      allow read, write: if request.auth.uid == userId;
+      allow read, write: if isAdmin();
+    }
+    
+    # Helper function
+    function isAdmin() {
+      return request.auth != null &&
+             request.auth.token.admin == true;
+    }
+  }
+}

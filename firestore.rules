@@ -1,0 +1,66 @@
+# Firestore Security Rules
+# Implement proper access control
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    # Users collection - allow read own data
+    match /users/{userId} {
+      allow read: if request.auth.uid == userId;
+      allow create: if request.auth.uid == userId;
+      allow update: if request.auth.uid == userId || isAdmin(userId);
+      allow delete: if isAdmin(userId);
+    }
+    
+    # Documents collection - public read, admin write
+    match /documents/{documentId} {
+      allow read: if hasAccess(request.auth.uid);
+      allow create, update, delete: if isAdmin(request.auth.uid);
+    }
+    
+    # Payments collection - user read own, admin manage all
+    match /payments/{paymentId} {
+      allow read, create: if request.auth != null;
+      allow update, delete: if isAdmin(request.auth.uid);
+    }
+    
+    # Complaints collection - user create/read own, admin read all
+    match /complaints/{complaintId} {
+      allow create: if request.auth != null;
+      allow read: if request.auth.uid == resource.data.userId || isAdmin(request.auth.uid);
+      allow update: if isAdmin(request.auth.uid);
+      allow delete: if isAdmin(request.auth.uid);
+    }
+    
+    # Revision Papers - public read, admin write
+    match /revisionPapers/{paperId} {
+      allow read: if hasAccess(request.auth.uid);
+      allow create, update, delete: if isAdmin(request.auth.uid);
+    }
+    
+    # Assignments - public read, admin write
+    match /assignments/{assignmentId} {
+      allow read: if hasAccess(request.auth.uid);
+      allow create, update, delete: if isAdmin(request.auth.uid);
+    }
+    
+    # OTPs - internal use only
+    match /otps/{email} {
+      allow write: if request.auth == null;
+      allow read, delete: if false;
+    }
+    
+    # Helper functions
+    function isAdmin(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid)) &&
+             get(/databases/$(database)/documents/users/$(uid)).data.role == 'admin';
+    }
+    
+    function hasAccess(uid) {
+      return request.auth != null && 
+             exists(/databases/$(database)/documents/users/$(uid)) &&
+             get(/databases/$(database)/documents/users/$(uid)).data.accessLevel == 1;
+    }
+  }
+}
